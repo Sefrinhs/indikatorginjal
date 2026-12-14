@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: nephroai-backend
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/health
+    envVars:
+      - key: ENABLE_API_DOCS
+        value: "false"
+      # Setelah frontend Vercel live, tambahkan URL Vercel Anda di dashboard Render
+      # (contoh: https://nephroai.vercel.app) atau pisahkan dengan koma.
+      - key: ALLOWED_ORIGINS
+        value: "http://localhost:3000"
