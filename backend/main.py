@@ -152,6 +152,15 @@ async def validation_exception_handler(
     )
 
 
+@app.get("/")
+def root() -> dict[str, str]:
+    return {
+        "service": "NephroAI — Kidney Disease Indicator Classification API",
+        "status": "ok",
+        "health": "/api/health",
+    }
+
+
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     return {
