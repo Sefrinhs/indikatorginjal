@@ -187,15 +187,15 @@ docker compose up --build -d
 - Backend container memakai `python:3.12-slim` + `libgomp1` (wajib untuk XGBoost Linux) dengan healthcheck pada `/api/health`.
 - Frontend container membangun bundle produksi Next.js (`npm run build`) dan meneruskan `/api/*` ke `http://backend:8000`.
 
-### Opsi B — Split Cloud Hosting (Rekomendasi Gratis: Vercel + Render)
-Konfigurasi Blueprint **`render.yaml`** di root repository dan panduan langkah demi langkah telah tersedia di **[docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md)**:
-1. **Backend FastAPI → Render Free Web Service (Docker) / Koyeb / Cloud Run:**
-   - Gunakan [`render.yaml`](render.yaml) (mengarah ke `backend/Dockerfile` dengan healthcheck `/api/health`). Catatan: free tier 512 MB RAM akan *sleep* setelah 15 menit idle (*cold start* ~30–60 detik). Untuk beban produksi stabil, alokasikan **512 MB–1 GB RAM**.
+### Opsi B — Split Cloud Hosting Gratis (Vercel Full-Stack — Tanpa Kartu Kredit)
+Konfigurasi container backend **`backend/Dockerfile.vercel`** dan panduan lengkap tersedia di **[docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md)**:
+1. **Backend FastAPI → Vercel (Container Runtime via `backend/Dockerfile.vercel`):**
+   - Import repository di Vercel dengan Root Directory **`backend`** (otomatis memakai `Dockerfile.vercel` dengan `libgomp1`, 2 GB RAM di paket Hobby gratis tanpa kartu kredit).
    - Set env: `ALLOWED_ORIGINS=https://<domain-frontend-anda>`, `ENABLE_API_DOCS=false`.
-2. **Frontend Next.js → Vercel Hobby (Gratis):**
-   - Root directory: `frontend`.
+2. **Frontend Next.js → Vercel:**
+   - Import repository yang sama sebagai project kedua dengan Root Directory **`frontend`**.
    - Set env server-side di dashboard Vercel: `BACKEND_API_URL=https://<domain-backend-anda>` (opsional `BACKEND_TIMEOUT_MS=75000`), dan biarkan `NEXT_PUBLIC_API_URL` kosong.
-   - Seluruh request API browser tetap masuk melalui `/api/*` Next.js ke server backend Anda.
+   - *(Alternatif lain: `render.yaml` tersedia untuk Render jika akun mendukung tanpa kartu, atau `backend/Dockerfile` untuk Koyeb / Cloud Run / VPS.)*
 
 ---
 

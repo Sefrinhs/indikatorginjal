@@ -1,90 +1,66 @@
-# Panduan Deploy Gratis — NephroAI (Vercel + Render)
+# Panduan Deploy Gratis (Tanpa Kartu Kredit) — Vercel Full-Stack
 
-Panduan ini menyiapkan publikasi gratis project **Kidney Disease Indicator Classification (NephroAI)** menggunakan arsitektur **Split Hosting**:
-- **Frontend (`frontend/`) → Vercel Hobby (Gratis):** menjalankan Next.js dan meneruskan permintaan `/api/*` secara server-side ke backend melalui `BACKEND_API_URL`.
-- **Backend (`backend/`) → Render Free Web Service (Gratis, Docker):** menjalankan FastAPI + pipeline `.joblib` (`Logistic Regression`, `Random Forest`, `XGBoost`) + `SHAP` menggunakan `backend/Dockerfile` yang dikonfigurasi di `render.yaml`.
-
-> **Catatan Sumber Daya Free Tier:**
-> - **Render Free** menyediakan **512 MB RAM**, **0.1 vCPU**, dan akan *sleep* otomatis setelah **15 menit** tanpa trafik (*cold start* sekitar **30–60 detik** pada permintaan pertama setelah *sleep*).
-> - **Koyeb Free** dapat dipakai sebagai alternatif dengan spesifikasi serupa (**512 MB RAM**, **0.1 vCPU**, *sleep* setelah 1 jam tanpa trafik) memakai `backend/Dockerfile`.
-> - Proxy Next.js (`frontend/src/lib/backendProxy.ts`) telah dikonfigurasi dengan timeout default **75.000 ms (75 detik)** agar permintaan pertama tetap menunggu kontainer backend selesai bangun.
+Panduan ini menjelaskan cara deploy **100% gratis tanpa kartu kredit** untuk project **Kidney Disease Indicator Classification (NephroAI)** menggunakan **Vercel Hobby** dengan 2 project dari repository GitHub yang sama (`backend/` dan `frontend/`).
 
 ---
 
-## Langkah 1 — Push Project ke GitHub
+## Mengapa Vercel untuk Keduanya?
+- **Tanpa kartu kredit:** Akun Vercel Hobby ($0/bulan) tidak memerlukan kartu kredit.
+- **RAM 2 GB gratis untuk ML backend:** Runtime Container pada Vercel Hobby menyediakan **2 GB RAM / 1 vCPU** (jauh lebih lega dari 512 MB), cukup untuk memuat `scikit-learn`, `xgboost`, `shap`, dan `random_forest.joblib` (~14,3 MB) + cache analitik (~1,6 MB).
+- **Sistem library lengkap:** File **`backend/Dockerfile.vercel`** memasang `libgomp1` yang dibutuhkan `xgboost` di Linux serta mendengarkan port `$PORT` (default `80`).
+- **Arsitektur aman:** Browser tetap memanggil `/api/*` di Project Frontend Next.js, yang meneruskan request secara server-side lewat `BACKEND_API_URL` ke Project Backend FastAPI.
 
-Jika repository Git lokal sudah diinisialisasi (`main`), buat **repository baru** (kosong, tanpa `README`/`.gitignore` tambahan) di [GitHub](https://github.com/new), lalu jalankan di terminal folder project:
-
-```powershell
-git remote add origin https://github.com/<username-anda>/<nama-repo>.git
-git push -u origin main
-```
-
-**Catatan keamanan & ukuran file:**
-- File `.gitignore` sudah mengecualikan `backend/.venv/`, `frontend/node_modules/`, `frontend/.next/`, serta file `.env*` lokal agar tidak ikut terunggah.
-- Artefak penelitian (`backend/hasil_tahap3_modeling/*.joblib` total ~15 MB, dataset CSV ~500 KB, dan `backend/cache/analytics_cache_v1.json` ~1,6 MB) tetap disertakan karena dibutuhkan langsung oleh `backend/Dockerfile` dan berada jauh di bawah batas 100 MB per file GitHub.
+> **Catatan Batas Vercel Hobby:**
+> - Container di Vercel bersifat *stateless* dan otomatis *scale to zero* setelah ~5 menit tanpa trafik (*cold start* beberapa detik saat bangun kembali). Proxy Next.js sudah memakai timeout `75000 ms`.
+> - Pastikan `BACKEND_API_URL` diisi **URL Production** backend (`https://<backend-project>.vercel.app`), **bukan** URL Preview deployment (karena URL Preview dilindungi Vercel Authentication secara default).
 
 ---
 
-## Langkah 2 — Deploy Backend di Render (Gratis)
+## Langkah 1 — Deploy Backend FastAPI di Vercel
 
-File **`render.yaml`** di root repository sudah disiapkan untuk membangun container `backend/Dockerfile`.
-
-### Opsi 2A — Menggunakan Blueprint (`render.yaml`, disarankan)
-1. Masuk ke [Render Dashboard](https://dashboard.render.com/) menggunakan akun GitHub Anda.
-2. Klik **New + → Blueprint**.
-3. Pilih repository GitHub project Anda. Render otomatis membaca `render.yaml` (`nephroai-backend`, runtime `docker`, plan `free`, `dockerfilePath: ./backend/Dockerfile`, `healthCheckPath: /api/health`).
-4. Klik **Deploy Blueprint** dan tunggu proses build Docker selesai.
-5. Setelah status **Live**, salin URL publik backend Anda, misalnya:
-   `https://nephroai-backend.onrender.com`
-6. Uji endpoint kesehatan di browser:
-   `https://<url-backend-anda>/api/health`
+1. Masuk ke [Vercel Dashboard → New Project](https://vercel.com/new) menggunakan akun GitHub Anda.
+2. Pilih **Import** pada repository **`Sefrinhs/indikatorginjal`**.
+3. Atur konfigurasi berikut:
+   - **Project Name:** misalnya `indikatorginjal-api`
+   - **Root Directory:** klik **Edit** → pilih **`backend`** *(wajib, agar Vercel membaca `backend/Dockerfile.vercel`)*
+4. Buka **Environment Variables**, tambahkan:
+   - `ENABLE_API_DOCS` = `false`
+   - `ALLOWED_ORIGINS` = `http://localhost:3000` *(akan diperbarui dengan URL frontend pada Langkah 3)*
+5. Klik **Deploy** dan tunggu proses build container selesai.
+6. Setelah status **Ready**, salin **Domain Production** backend Anda (misal `https://indikatorginjal-api.vercel.app`), lalu uji di browser:
+   `https://<domain-backend-anda>/api/health`
    Pastikan muncul JSON dengan `"status": "ok"` dan ketiga model termuat.
 
-### Opsi 2B — Manual Web Service (jika tidak memakai Blueprint)
-1. Klik **New + → Web Service** dan hubungkan repository GitHub Anda.
-2. Isi pengaturan berikut:
-   - **Language / Runtime:** `Docker`
-   - **Root Directory:** `backend` *(Dockerfile Path otomatis `./Dockerfile`)*
-   - **Instance Type:** `Free`
-   - **Health Check Path:** `/api/health`
-3. Tambahkan Environment Variables:
-   - `ENABLE_API_DOCS` = `false`
-   - `ALLOWED_ORIGINS` = `http://localhost:3000` *(akan diperbarui setelah Vercel live)*
-
 ---
 
-## Langkah 3 — Deploy Frontend di Vercel (Gratis)
+## Langkah 2 — Deploy Frontend Next.js di Vercel
 
-1. Masuk ke [Vercel Dashboard](https://vercel.com/new) menggunakan akun GitHub Anda.
-2. Klik **Add New... → Project**, lalu **Import** repository GitHub Anda.
-3. Pada bagian konfigurasi:
+1. Buka kembali [Vercel Dashboard → New Project](https://vercel.com/new).
+2. Pilih **Import** repository **`Sefrinhs/indikatorginjal`** lagi.
+3. Atur konfigurasi berikut:
+   - **Project Name:** misalnya `indikatorginjal`
    - **Framework Preset:** `Next.js`
-   - **Root Directory:** klik **Edit** → pilih **`frontend`** *(wajib karena Next.js berada di subfolder `frontend/`)*.
-4. Buka bagian **Environment Variables**, tambahkan:
-   - `BACKEND_API_URL` = `https://<url-backend-render-anda>` *(tanpa garis miring `/` di akhir)*
+   - **Root Directory:** klik **Edit** → pilih **`frontend`** *(wajib)*
+4. Buka **Environment Variables**, tambahkan:
+   - `BACKEND_API_URL` = `https://<domain-backend-anda>` *(URL Production dari Langkah 1, tanpa garis miring `/` di akhir)*
    - `BACKEND_TIMEOUT_MS` = `75000` *(opsional, nilai default sudah `75000`)*
-   - Pastikan **`NEXT_PUBLIC_API_URL` TIDAK diisi (biarkan kosong)** agar browser memanggil `/api/*` milik Vercel dan tidak memanggil backend secara langsung.
-5. Klik **Deploy** dan tunggu proses build selesai.
+   - Pastikan **`NEXT_PUBLIC_API_URL` TIDAK diisi (kosong)**.
+5. Klik **Deploy** dan tunggu build Next.js selesai.
 
 ---
 
-## Langkah 4 — Hubungkan Domain & Verifikasi End-to-End
+## Langkah 3 — Update CORS & Verifikasi Live
 
-1. Setelah Vercel selesai deploy, salin URL domain Vercel Anda (misalnya `https://nephroai.vercel.app`).
-2. Kembali ke **Render Dashboard → `nephroai-backend` → Environment**, ubah nilai `ALLOWED_ORIGINS` menjadi URL Vercel Anda (misal `https://nephroai.vercel.app`), lalu simpan (*Save & Deploy*).
-3. Buka website Vercel Anda dan lakukan pengecekan:
-   - Buka `https://<domain-vercel-anda>/api/health` → harus mengembalikan HTTP `200` dan JSON status backend.
-   - Buka halaman **Klasifikasi (`/classify`)**, pilih salah satu preset NHANES, jalankan klasifikasi → pastikan berpindah ke **`/result`** dengan probabilitas ketiga model dan SHAP waterfall.
-   - Periksa **Performa Model (`/performance`)**, **SHAP (`/shap`)**, **Tentang (`/about`)**, serta interaksi **Ginjal 3D** di Beranda (`/`).
+1. Salin **Domain Production** frontend Anda dari Langkah 2 (misal `https://indikatorginjal.vercel.app`).
+2. Buka Project Backend (`indikatorginjal-api`) → **Settings → Environment Variables** → ubah nilai `ALLOWED_ORIGINS` menjadi URL frontend Anda (`https://indikatorginjal.vercel.app`), lalu **Redeploy** deployment terakhir backend.
+3. Uji website live di browser:
+   - `https://<domain-frontend-anda>/api/health` → harus HTTP `200` dengan `"status": "ok"`.
+   - Buka **`/classify`**, pilih salah satu preset NHANES, jalankan klasifikasi → pastikan masuk ke **`/result`** lengkap dengan probabilitas 3 algoritma dan grafik SHAP waterfall.
+   - Cek **`/performance`**, **`/shap`**, **`/about`**, serta ginjal 3D di **`/`**.
 
 ---
 
-## Langkah 5 — Troubleshooting Free Tier
+## Alternatif Hosting Lain (Docker / VPS / Render)
 
-- **Request pertama gagal atau terasa lama (30–60 detik):**  
-  Pada Render Free, backend masuk mode *sleep* setelah 15 menit tanpa trafik. Tunggu ~30–60 detik lalu klik kirim ulang. Untuk demonstrasi ke dosen, buka `https://<domain-vercel-anda>/api/health` beberapa detik sebelum presentasi dimulai agar backend sudah *warm*.
-- **Error `502` / `504` di Vercel:**  
-  Pastikan `BACKEND_API_URL` di Vercel memakai `https://` tanpa `/` di belakang, dan cek tab **Logs** pada Render untuk memastikan server FastAPI berjalan tanpa `Out of Memory`.
-- **Alternatif jika RAM 512 MB di Render Free terasa sempit saat beban puncak:**  
-  Kombinasi `scikit-learn` + `xgboost` + `shap` + `random_forest.joblib` (~14,3 MB) + cache analitik (~1,6 MB) cukup padat untuk 512 MB RAM. Jika log Render menunjukkan *memory limit exceeded*, jalankan backend via `docker compose up --build -d` pada VPS/VM minimal 1 GB RAM atau gunakan layanan container berkapasitas RAM ≥ 1 GB.
+- **Render (`render.yaml`):** Blueprint sudah tersedia di [`render.yaml`](../render.yaml) (`plan: free`, 512 MB RAM), namun Render dapat meminta verifikasi kartu kredit ($1 otorisasi sementara) saat membuat Blueprint/akun tertentu.
+- **Docker Compose Lokal / Cloud VM:** Gunakan `docker compose up --build -d` di root project (lihat [`docker-compose.yml`](../docker-compose.yml)).
